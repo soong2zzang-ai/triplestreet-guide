@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="트리플스트리트">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+<title>트리플스트리트 층별 안내</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 쇼핑몰 안내 데스크의 층별 안내판처럼 담백하고 정확하게.
+   IDEA: 건물 단면도(동 A~D × 층)를 먼저 보고, 층을 누르면 그 층 평면도로 들어가는 안내판.
+   PICTURE: 확대·축소되는 SVG 단면도와 평면도. 고른 매장은 검은 굵은 테두리.
+   COLOUR and TYPE: 여행 지도 앱과 같은 흰 바탕·검은 선·민트(#BDF0EE), Do Hyeon 제목 + IBM Plex Sans KR 본문. 동 색은 공식 안내도 색.
+   LAYOUT: 왼쪽 지도 카드, 오른쪽 매장 정보·목록 카드. 880px 아래에서는 위아래로 쌓음. */
+:root{
+  --bg:#FFFDFF; --surface:#FFFDFF; --ink:#000; --ink-2:#555; --line:#d9d9d9;
+  --mint:#BDF0EE; --mint-soft:#E6F8F7; --wish:#f2b01e; --wish-soft:#fbe9b7;
+  --cA:#EE8274; --cB:#F6E15A; --cC:#B3D25E; --cD:#6DB3E6;
+  --fF:#F9D9DF; --fE:#FBE9B7; --fL:#CDEFF6; --fX:#EFEFEF;
+  --display:"Do Hyeon","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --body:"IBM Plex Sans KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  color-scheme:light;
+}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.55 var(--body);-webkit-text-size-adjust:100%;overflow-x:clip}
+*{box-sizing:border-box;min-width:0}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--wish);outline-offset:2px}
+.top{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.sign{border:2px solid #000;border-radius:14px;padding:14px 18px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:flex-end;justify-content:space-between}
+h1{font-family:var(--display);font-weight:400;font-size:clamp(28px,5vw,40px);line-height:1.1;margin:0}
+.sub{margin:4px 0 0;color:var(--ink-2);max-width:60ch}
+.pill{font-size:12px;border:1px solid #000;border-radius:999px;padding:3px 10px;white-space:nowrap}
+.wrap{max-width:1240px;margin:0 auto;padding:16px;display:grid;gap:16px;align-items:start}
+@media (min-width:880px){.wrap{grid-template-columns:minmax(0,1fr) 360px}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h2{font-family:var(--display);font-weight:400;font-size:22px;margin:0 0 10px}
+.levels{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.lv{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer;min-height:36px}
+.lv small{font-size:11px;color:var(--ink-2);margin-left:4px}
+.lv[aria-pressed=true]{background:#000;color:#fff;border-color:#000}
+.lv[aria-pressed=true] small{color:#ddd}
+.mapbox{position:relative;border:1px solid var(--line);border-radius:12px;background:#FFFDFF;overflow:hidden}
+@media (max-width:600px){svg.tmap{aspect-ratio:4/5!important}.panpad{grid-template-columns:repeat(3,30px);grid-template-rows:repeat(3,26px);opacity:.85}.zoomctl button{width:32px;height:32px}
+.top{padding:max(10px,env(safe-area-inset-top)) 10px 0}.sign{padding:10px 12px}.sign .sub{display:none}h1{font-size:24px}
+.wrap{padding:10px;gap:10px}.card{padding:12px}.card h2{display:none}
+.levels{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px 8px;padding:0 12px}.levels::-webkit-scrollbar{display:none}.lv{white-space:nowrap;flex:none}}
+svg.tmap{display:block;width:100%;height:auto;aspect-ratio:2/1;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;user-select:none}
+.tmap .u{stroke:#000;stroke-width:1px;vector-effect:non-scaling-stroke;cursor:pointer;transition:opacity .2s}
+.tmap .u.dA,.tmap .deco.dA{fill:var(--cA)}.tmap .u.dB,.tmap .deco.dB{fill:var(--cB)}.tmap .u.dC,.tmap .deco.dC{fill:var(--cC)}.tmap .u.dD,.tmap .deco.dD{fill:var(--cD)}
+.tmap .deco{stroke:none}
+.tmap .bg{fill:#EEEEEE}.tmap .plaza{fill:#C9C9C9}.tmap .link{fill:#8C8C8C}.tmap .desk{fill:#7FB3A0;stroke:#000;stroke-width:1px;vector-effect:non-scaling-stroke}
+.tmap .zone{fill:rgba(255,255,255,.85);stroke:#333;stroke-width:1.5px;stroke-dasharray:5 4;vector-effect:non-scaling-stroke;pointer-events:none}
+.tmap .fac.p{fill:#333}.tmap .elink{fill:#6F6F6F}.tmap .flr{font:24px var(--display);dominant-baseline:central;pointer-events:none}
+.tmap .cell.dA{fill:var(--cA)}.tmap .cell.dB{fill:var(--cB)}.tmap .cell.dC{fill:var(--cC)}.tmap .cell.dD{fill:var(--cD)}.tmap .cell.park{fill-opacity:.45}
+.tmap .u.old{fill:#F7F7F7;stroke:#777;stroke-dasharray:4 3}
+.tmap .u.park{fill:#E9F5E1}
+.tmap .u.dim{opacity:.35}
+.tmap .evsel{fill:none;stroke:var(--wish);stroke-width:4px;vector-effect:non-scaling-stroke;pointer-events:none}
+.tmap .vac{fill:#fff;stroke:#000;stroke-width:1px;vector-effect:non-scaling-stroke}
+.tmap .u.hit{stroke:var(--wish);stroke-width:3px}
+.tmap .u.sel{stroke:#000;stroke-width:3.4px}
+@media (hover:hover){.tmap .u:hover{stroke-width:2.2px}.tmap .cell:hover{stroke:#000;stroke-width:2.4px}}
+.tmap .blk{fill:#D3D3D3;stroke:#333;stroke-width:2px;vector-effect:non-scaling-stroke}
+.tmap .st{fill:#fff}
+.tmap .stn{font:12px var(--body);fill:#777;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.tmap .lbl{font-family:var(--body);text-anchor:middle;dominant-baseline:central;fill:#000;pointer-events:none}
+.tmap .dh{font-family:var(--display);font-size:30px;dominant-baseline:central;pointer-events:none}
+.tmap .fac{fill:#000}.tmap .fact{font:600 9px var(--body);fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.tmap .cell{stroke:#fff;stroke-width:2px;vector-effect:non-scaling-stroke;cursor:pointer}
+.tmap .cell.sel{stroke:#000;stroke-width:3.4px}
+.tmap .ground{stroke:#000;stroke-width:2px;vector-effect:non-scaling-stroke}
+.zoomctl{position:absolute;right:10px;top:10px;display:grid;gap:4px}
+.panpad{position:absolute;right:10px;bottom:10px;display:grid;grid-template-columns:repeat(3,36px);grid-template-rows:repeat(3,30px);gap:2px}
+.panpad button{border:1px solid #000;border-radius:8px;background:#FFFDFF;font-size:13px;cursor:pointer;padding:0}
+.panpad button:active{background:var(--mint)}
+.panpad .pu{grid-column:2;grid-row:1}.panpad .pl{grid-column:1;grid-row:2}.panpad .pr{grid-column:3;grid-row:2}.panpad .pd{grid-column:2;grid-row:3}
+svg.tmap.grabbing{cursor:grabbing}
+.zoomctl button{width:36px;height:36px;border:1px solid #000;border-radius:8px;background:#FFFDFF;font-size:18px;line-height:1;cursor:pointer;padding:0}
+.zoomctl button:active{background:var(--mint)}
+.where{position:absolute;left:10px;bottom:8px;font-size:12.5px;background:rgba(255,253,255,.9);padding:2px 8px;border-radius:6px;pointer-events:none}
+.hint{font-size:13px;color:var(--ink-2);margin:8px 0 0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-top:10px}
+.legend i{display:inline-block;width:14px;height:14px;border:1px solid #000;vertical-align:-2px;margin-right:5px}
+.legend i.old{border:1px dashed #888;background:#F4F4F4}
+.legend b{display:inline-block;background:#000;color:#fff;font:600 10px var(--body);border-radius:4px;padding:1px 4px;margin-right:4px}
+.info{border:2px solid #000;border-radius:12px;padding:12px 14px;margin-bottom:14px;min-height:120px}
+.info h3{font-family:var(--display);font-weight:400;font-size:26px;line-height:1.15;margin:0 0 6px}
+.info dl{display:grid;grid-template-columns:5.5em 1fr;gap:3px 8px;margin:0;font-size:14px}
+.info dt{color:var(--ink-2)}.info dd{margin:0}
+.warn{background:var(--wish-soft);border-radius:8px;padding:6px 9px;font-size:13px;margin-top:8px}
+.empty{color:var(--ink-2);font-size:14px;margin:0}
+.search{width:100%;font-size:16px;border:1px solid #000;border-radius:10px;padding:9px 12px;margin-bottom:10px}
+.grp{margin:0 0 12px}
+.grp h4{font-size:13px;margin:0 0 6px;display:flex;gap:6px;align-items:center}
+.grp h4 .d{width:18px;height:18px;border-radius:5px;border:1px solid #000;display:inline-grid;place-items:center;font:12px var(--display)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font-size:13px;cursor:pointer;min-height:32px}
+.chip.dA{border-color:#EE8274}.chip.dB{border-color:#d9c33a}.chip.dC{border-color:#98bb3f}.chip.dD{border-color:#6DB3E6}
+.chip.nomap{border-style:dashed}
+.chip[aria-pressed=true]{background:#000;color:#fff;border-color:#000}
+.note{font-size:12.5px;color:var(--ink-2);margin:10px 0 0}
+.note a{color:inherit}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="sign">
+    <div>
+      <h1>트리플스트리트 층별 안내</h1>
+      <p class="sub">입면도에서 층을 누르면 그 층 배치도가 열려요. 배치도에서 매장을 누르면 매장 정보 칸에 정보가 나와요.</p>
+    </div>
+    <span class="pill">현장 안내도·공식 매장 목록 기준 · 2026.12.7</span>
+  </div>
+</header>
+<main class="wrap">
+  <section class="card" aria-labelledby="map-h">
+    <h2 id="map-h">지도</h2>
+    <div class="levels" id="levels" role="group" aria-label="보기 고르기"></div>
+    <div class="mapbox" id="mapbox"></div>
+    <p class="hint" id="hint"></p>
+    <div class="legend">
+      <span><i style="background:var(--cA)"></i>A동</span><span><i style="background:var(--cB)"></i>B동</span><span><i style="background:var(--cC)"></i>C동</span><span><i style="background:var(--cD)"></i>D동</span>
+      <span><i style="background:#8C8C8C"></i>연결통로</span>
+      <span><i class="old"></i>현장 안내도에만 있는 이름(공식 목록에 없음)</span>
+      <span><b>WC</b>화장실 <b>EV5</b>엘리베이터(숫자는 호기) <span style="display:inline-block;width:14px;height:14px;border:1px solid #000;background:#fff;vertical-align:-2px;margin-right:4px"></span>빈 매장  <b>ES</b>에스컬레이터 <b>P</b>주차장 <b>수유</b>유아휴게실</span>
+    </div>
+  </section>
+  <aside class="card" aria-labelledby="info-h">
+    <h2 id="info-h">매장 정보</h2>
+    <div class="info" id="info" aria-live="polite"></div>
+    <input class="search" id="q" type="search" placeholder="매장 이름 또는 EV1처럼 엘리베이터 찾기" aria-label="매장 이름 찾기">
+    <div id="list"></div>
+    <p class="note">매장의 동·층·영업시간은 <a href="https://triplestreet.co.kr/all-stores">공식 전체매장 목록</a>, 배치와 입면도는 현장에서 찍은 안내도 사진을 따라 다시 그린 것이에요. 공식 목록과 다른 곳은 점선 칸과 노란 메모로 표시했어요. 분류(패션·먹거리·생활)는 정리하면서 붙인 것이에요.</p>
+  </aside>
+</main>
+<script>
+{
+/* ---------- 매장 데이터: [이름, 동, 공식 층 표기, 영업시간(비우면 10:30~22:00), 분류 F/E/L] ---------- */
+const RAW=`88노가리|C|1F|15:00~익일 02:00|E
+8세컨즈|B|1~2F||F
+99왕돈까스|D|B1||E
+ABC마트|B|1~2F||F
+AK골프|D|B1||L
+CU|A|1F||L
+GS25|D|1F||L
+H&M/H&M홈|A|1~2F||F
+메가박스|D|2~4F|08:00~상영 종료|L
+경주십원빵|D|1F||E
+고기싸롱|C|2F||E
+공차|B|1F||E
+구주|C|1F|17:00~익일 02:00|E
+규카츠정|C|B2|공식 표기 오류(오후 10:30~오후 10:00)|E
+그라츠커피랩|B|1F||E
+깨비옥|C|1F|10:30~익일 02:00|E
+놉스|A|4F||L
+니뽕내뽕|D|B1||E
+다올앤펍|C|1F||E
+다이소|D|B1||L
+닥터킴 성형외과|B|4F|10:30~18:30|L
+단막|D|1F||E
+단토리|C|1F|15:30~익일 02:00|E
+담솥|B|B3||E
+더비앙|A|1F|09:00~21:00|L
+더빈|D|1F||E
+더티프라이|C|1F||E
+더플레이스|B|B3||E
+데일리서울|D|B1||E
+돈블랑|C|1~2F|10:30~익일 02:00|E
+디스커버리 클라이밍|D|2F||L
+디자인스킨|A|B2||L
+디저트39|D|1F||E
+떼구루|D|1F||E
+라라노래방|C|2F|13:30~익일 02:00|L
+라라파티룸|C|2F||L
+레코브|D|B1||L
+로이드|A|B2||F
+르니앤맥코이|D|1F||L
+리리|C|B2||E
+리틀킹|A|B2||F
+마라공방|A|2F(애슐리)||E
+마초스테이크|C|1F||E
+마카오훠궈|B|2F||E
+맘스터치|D|B1||E
+머노까머나|C|B2||E
+메가커피|A|B2||E
+메리빌리아|A|1F||L
+멜로디가든|D|B1||L
+명동칼국수|C|B2||E
+명인갈비|C|1F||E
+모던하우스|A|B2||L
+모우트사격장&코인노래연습장|D|2F||L
+무궁|C|1F||E
+무신사 스탠다드|A|1~2F||F
+무신사스토어|B|1F||F
+무지개맥주|C|1F|15:00~익일 02:00|E
+문가네 정육식당|D|1F|15:00~익일 02:00|E
+미도인|B|B3||E
+밀크팜|A|B2||F
+바네스타코|B|B3||E
+바삭메밀뜰|C|B2||E
+바인드|B|1~2F||F
+반궁|B|B2||E
+배부장찌개|C|1F|10:30~익일 02:00|E
+버커스프롬오스틴|D|1F||E
+벌툰|D|2F||L
+베이스볼타운|D|2F||L
+보드스테이지|C|2F||L
+부안순대국|C|1F||E
+북촌손만두|B|B3||E
+브레댄코|B|1F|08:30~22:00|E
+브리즘|A|1F||F
+브알라|C|B2||E
+블루문앤코|D|B1||L
+빕스|A|2F||E
+빙동댕|B|1F||E
+뽁식당|C|B2||E
+뽑기맨|D|2F||L
+삼청동샤브|A|2F(애슐리)||E
+상상첨|D|1F||E
+상카츠|D|B1||E
+샤브보트|D|B1||E
+샤오바오 우육면|C|B2||E
+샤인클|D|B2|10:00~21:00|L
+선미한우샤브샤브|C|2F||E
+세사리빙|D|B1||L
+셜록홈즈|D|2F|10:30~23:00|L
+소소헌|B|B2||E
+손정보쌈|D|1F|11:00~23:00|E
+송도트리플치과|C|2F|10:00~19:00|L
+솥고집|D|1F|11:30~익일 02:00|E
+쉐이크쉑|B|1~2F||E
+스시로|B|B3||E
+스타벅스|A|1~2F||E
+스트릿츄러스|D|1F||E
+스파오|A|B2||F
+시월십일|D|1F||E
+시프트PC|D|2F||L
+심비디움 바르미|C|2F||E
+써브웨이|C|1F||E
+아뜰리에호수 공방|D|B1||L
+아미테라|B|1F||F
+아버(헤어샵)|A|2F||L
+아버헤어 2호점|D|B1||L
+아오리의 행방불명|C|1F||E
+아이라야|B|1F||F
+알로(안경)|D|B1||L
+앙쥬레브|B|3F||L
+애슐리퀸즈|A|2F||E
+엉클인더키친·베이글로그|C|B1~B2||E
+에스티코|A|B2||F
+에이직피자|B|1F||E
+에피움의원|C|2F|10:30~20:30|L
+엔코코|D|B1||L
+역전할머니맥주|C|1F|15:00~익일 02:00|E
+예향정|B|B3||E
+오늘 와인한잔|D|1F|15:00~익일 02:00|E
+오름채|C|B2||E
+오봉집|C|1F||E
+오타고|D|B1||L
+올드타운|B|1F|15:00~익일 02:00|E
+올드페리도넛|A|1F||E
+올리브영 송도글로벌점|D|1F||L
+올리브영 트리플스트리트점|B|1F||L
+용호낙지|C|B2||E
+우이락|C|1F||E
+위베이프|B|1F||L
+유가네닭갈비|B|B3||E
+이가네 양꼬치|C|1F|15:30~익일 02:00|E
+이동국의축구교실|D|6F|10:30~익일 02:00|L
+일만수산|D|1F||E
+자라|A|1~2F||F
+장난감을 찾아서|A|B2||L
+장혁민의 부대찌개|B|B3||E
+저스트텐동|A|2F(애슐리)||E
+정씨함박|B|B3||E
+정희|C|B2||E
+제우스볼|D|1F|10:30~익일 02:00|L
+족발야시장|C|1F|15:00~익일 02:00|E
+죠죠|C|1F|10:30~22:30|E
+차이797|B|B3||E
+참피온삼겹살|B|2F|10:30~23:00|E
+치히로|C|B2||E
+캐리마켓|D|B1||L
+캘리클럽|D|1F||L
+캡틴루이|C|1F||E
+캣츠게임랜드|D|2F||L
+커스텀커피|D|1F||E
+커피빈|D|1~2F||E
+컴포즈커피|D|B1||E
+코코로벤또|B|B3||E
+코코루체|D|B1||L
+코코스키|C|2F|15:00~익일 02:00|E
+키즈스케이프|D|B1|10:30~22:30|L
+테이블에이|D|1F||E
+테이블에이 앤 우쥬|D|2F|10:00~22:00|E
+투썸플레이스|B|1~2F||E
+파란만잔|B|1F||E
+팔공티|D|1F||E
+퍼퓸갤러리|A|B2||L
+포토랩플러스|B|1F||L
+포토이즘박스|D|1F||L
+포토이즘컬러드|D|1F||L
+폴바셋|C|1~2F||E
+플래터7|C|B2||E
+픽커스|D|1F||E
+하남돼지집|C|1F|11:00~22:00|E
+한끼맛있다|C|B2||E
+한샘리하우스|A|B2||L
+헌혈의 집 송도센터|D|5F|10:00~20:00|L
+호랭이곳간|C|B2||E
+홍대돈부리|C|B2||E
+홍수계찜닭|C|B2||E
+화화쿵주마라탕|C|1F||E
+후라토식당|A|2F(애슐리)||E
+메가타운약국|D|B1||L
+깨비옥(B동)|B|1F|확인 필요|E
+더비앙 송도 예약실|A|2F|확인 필요|L
+엘리하이|D|B1|확인 필요|L
+미유|C|B2|확인 필요|E
+더진국|B|B3|확인 필요|E
+빌라봉/컨버스|B|1F|확인 필요|F
+짱오락실|C|1~2F|확인 필요|L`;
+const S={};
+RAW.trim().split('\n').forEach(l=>{const [n,d,f,h,c]=l.split('|');S[n]={n,d,f,h:h||'10:30~22:00',c}});
+['엘리하이','미유','더진국','빌라봉/컨버스','짱오락실'].forEach(n=>S[n].memo='공식 매장 목록에는 없지만 현장에서 운영 중인 것을 확인했어요(2026.12.7). 영업시간은 아직 확인하지 못했어요.');
+S['미유'].memo+=' 분류(먹거리)는 추정이에요.';
+S['깨비옥(B동)'].memo='공식 목록에는 C동 깨비옥만 있어요. 현장 안내도에는 B동 1층에도 깨비옥이 그려져 있어요(확인 필요).';
+S['더비앙 송도 예약실'].memo='현장 안내도(2층)에 표기된 곳이에요. 공식 매장 목록에는 없어요.';
+S['메가박스'].f='2~4F';
+S['메가타운약국'].memo='공식 전체매장 목록에는 아직 없고, 공식 소식(Grand Open)과 지하 안내도에만 있어요.';
+S['르니앤맥코이'].memo='목록은 1층인데 안내도에는 지하(나폴리 1번가) 가운데 매대로 그려져 있어요.';
+S['반궁'].memo='목록은 B2인데 안내도에는 B3(나폴리 1번가) 식당가에 그려져 있어요.';
+S['이동국의축구교실'].memo='D동 6층 실내 교실과 C동 3층 옥상(골든파크) 풋살장 2면이 현장 안내도에 함께 있어요.';
+S['디스커버리 클라이밍'].memo='안내도에는 같은 자리에 "클라임스퀘어"로 적혀 있어요. 같은 곳으로 보고 옮겼어요(추정).';
+S['테이블에이 앤 우쥬'].memo='안내도에는 "우쥬"로 적혀 있어요.';
+S['메가박스'].memo='2층 매표소, 4층 상영관(돌비시네마·리클라이너). 3층은 퇴장로라는 비공식 자료가 있어요(확인 필요).';
+S['규카츠정'].memo='공식 목록의 영업시간이 "오후 10:30 ~ 오후 10:00"으로 적혀 있어 오기로 보여요.';
+const OLDNOTE={'링크플라워':'','위드N365':'','더진국':'','미유':'','엘리하이':'','짱오락실':'','라라마켓':'','VR CUBE':'','빌라봉/컨버스':''};
+
+/* ---------- 층별 배치도: 현장 안내도 사진의 픽셀 좌표를 그대로 옮김 (층마다 좌표계가 따로) ----------
+   blocks: [동, [[x,y],...]]  streets: [x,y,w,h,이름]  links: 연결통로 [x,y,w,h]
+   stores: [동, 이름, x0,y0,x1,y1] 또는 [동, 이름, 'P', [[x,y],...]] 또는 [동, 이름, 'C', cx,cy,r]
+   fac: [기호, x, y]  zones: [이름, cx, cy, r]  texts: [글, x, y, 크기] */
+const R4=(x0,y0,x1,y1)=>[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+const DCOL={A:'var(--cA)',B:'var(--cB)',C:'var(--cC)',D:'var(--cD)'};
+const LEVELS=[
+{id:'up',name:'3~6층',sub:'골든파크·메가박스',fl:{A:'3~4F',B:'3~4F',C:'3F',D:'3~6F'},
+ blocks:[['A',[[220,678],[450,678],[450,1190],[215,1190],[215,1070],[345,1070],[345,865],[220,865]]],['B',R4(480,795,735,1115)],['C',R4(765,815,1065,1105)],['D',R4(1090,815,1410,1090),'3~4F'],['D',R4(1450,820,1635,1095),'5F'],['D',R4(1670,825,1885,1095),'6F']],
+ voids:[R4(525,895,700,1030),R4(810,895,1025,1050)],
+ links:[[450,840,30,25],[735,840,30,25],[1065,840,25,25]],
+ streets:[],
+ stores:[['A','메리빌리아',222,680,448,760],['A','놉스','C',300,840,62],['B','닥터킴 성형외과','C',530,985,62],['B','앙쥬레브',660,920,710,965],
+  ['C','이동국의축구교실',825,915,895,1025],['C','이동국의축구교실',945,915,1025,1015],
+  ['D','메가박스',1215,818,1408,1088],['D','헌혈의 집 송도센터',1453,823,1633,930],['D','이동국의축구교실',1673,828,1883,1093]],
+ deco:[['A',R4(217,1072,343,1188)],['B',R4(510,815,565,850)],['D',R4(1453,990,1633,1092)]],
+ fac:[['WC',282,822],['EV4',318,822],['EV26-28',420,705],['EV9',520,948],['ES',552,948],['WC',995,848],['EV11',1028,848],['ES',1312,925],['WC',1490,848],['EV15',1530,848],['EV16',1556,848],['EV17',1582,848],['EV18',1608,848],['ES',1545,960],['WC',1722,848],['EV15',1765,848],['EV16',1791,848],['EV17',1817,848],['EV18',1843,848],['EV23',1772,1068],['EV24',1798,1068],['EV25',1824,1068]],
+ zones:[],
+ texts:[['골든파크',392,975,20],['골든파크',620,858,20],['골든파크',903,858,20],['골든파크',1152,950,20],['3~4F',395,1165,24],['3~4F',668,1088,24],['3F',1030,1082,24],['3~4F',1140,1062,24],['5F',1482,1070,24],['6F',1702,1070,24]],
+ dl:{A:[340,1228],B:[615,1172],C:[925,1152],D:[1520,1150]}},
+{id:'f2',name:'2층',sub:'하바나 2번가·송도주가·송도놀이터',fl:{A:'2F',B:'2F',C:'2F',D:'2F'},
+ blocks:[['A',R4(215,490,515,655)],['A',R4(400,686,490,848)],['A',R4(145,848,470,1090)],['B',R4(555,565,830,655)],['B',R4(540,686,830,848)],['B',R4(520,880,815,975)],
+  ['C',R4(862,560,1222,656)],['C',R4(858,688,1222,848)],['C',R4(858,880,1222,965)],['D',R4(1265,555,1940,655)],['D',R4(1265,686,1940,848)],['D',R4(1265,880,1895,992)]],
+ streets:[[205,655,1740,31,'하바나 2번가 · 송도주가 · 송도 놀이터'],[465,848,1480,32,'송도주가 · 송도 놀이터']],
+ links:[[515,655,40,31],[830,655,32,31],[1222,655,43,31],[815,848,43,32],[1222,848,43,32]],
+ stores:[['A','메리빌리아',240,495,510,550],['A','무신사 스탠다드',218,557,355,652],['A','빕스',420,557,512,652],['A','자라',402,690,488,844],['A','H&M/H&M홈',150,870,360,990],['A','스타벅스',385,875,480,915],['A','아버(헤어샵)',420,930,470,1000],
+  ['A','애슐리퀸즈',150,1020,215,1085],['A','마라공방',268,1022,335,1050],['A','더비앙 송도 예약실',268,1053,335,1086],['A','삼청동샤브',338,1022,405,1050],['A','저스트텐동',338,1053,400,1086],['A','후라토식당',402,1053,465,1086],
+  ['B','참피온삼겹살',640,572,705,650],['B','마카오훠궈',745,692,810,750],['B','무신사스토어',542,752,650,845],['B','빌라봉/컨버스',740,790,785,845],['B','투썸플레이스',785,790,828,845],['B','8세컨즈',525,885,600,970],['B','바인드',600,885,660,970],['B','ABC마트',660,885,735,970],['B','쉐이크쉑',735,885,812,970],
+  ['C','송도트리플치과',866,565,940,654],['C','코코스키',940,565,985,654],['C','라라노래방',1105,565,1170,654],['C','에피움의원',1170,565,1220,654],['C','심비디움 바르미','P',[[870,692],[1035,692],[1040,845],[915,845],[915,765],[870,765]]],['C','폴바셋',862,768,912,845],
+  ['C','고기싸롱',1128,692,1165,760],['C','라라마켓',1165,692,1220,725],['C','라라파티룸',1162,727,1220,760],['C','짱오락실',1128,762,1220,845],['C','보드스테이지',975,885,1060,962],['C','선미한우샤브샤브',1060,885,1140,962],['C','돈블랑',1140,885,1220,962],
+  ['D','테이블에이 앤 우쥬',1270,560,1385,652],['D','셜록홈즈',1430,560,1600,652],['D','뽑기맨',1605,560,1700,652],['D','캣츠게임랜드',1720,560,1810,597],['D','베이스볼타운',1700,600,1810,652],['D','메가박스',1820,645,1938,845],
+  ['D','VR CUBE','P',[[1270,690],[1310,690],[1310,815],[1540,815],[1540,845],[1270,845]]],['D','커피빈',1270,885,1360,988],['D','벌툰',1395,885,1470,988],['D','모우트사격장&코인노래연습장',1470,885,1575,988],['D','시프트PC',1575,885,1710,988],['D','디스커버리 클라이밍',1710,885,1890,988]],
+ desk:[['C','안내데스크 · 유모차',985,565,1040,654]],
+ fac:[['EV26-28',475,522],['EV3',372,572],['EV4',398,572],['WC',372,615],['ES',398,615],['ES',388,712],['EV2',390,990],['EV29',435,1035],['ES',245,1035],['WC',240,1068],['WC',722,590],['EV5',752,590],['EV6',752,632],['ES',700,710],['WC',1055,588],['EV10',1088,588],['EV11',1088,630],['ES',1062,712],['WC',1408,575],['EV14',1408,625],['WC',1835,622],['EV15',1862,622],['EV16',1888,622],['EV17',1914,622],['ES',1790,700],['ES',1905,820],['EV21',1377,905],['EV23',1916,885],['EV24',1916,930],['EV25',1916,975]],
+ zones:[['송도주가',1095,775,55],['송도놀이터',1525,700,55]],
+ texts:[],
+ dl:{A:[305,1128],B:[665,1040],C:[1045,1040],D:[1590,1040]}},
+{id:'f1',name:'1층',sub:'세고비아 8번가·송도 가로수길',fl:{A:'1F',B:'1F',C:'1F',D:'1F'},
+ blocks:[['A',R4(255,425,560,605)],['A',R4(450,605,535,752)],['A',R4(195,790,505,1005)],['B',R4(560,495,845,580)],['B',R4(560,605,845,752)],['B',R4(560,798,835,900)],
+  ['C',R4(870,525,1240,585)],['C',R4(870,610,1240,752)],['C',R4(865,800,1235,880)],['D',R4(1280,487,1960,754)],['D',R4(1280,800,1960,905)]],
+ streets:[[560,582,720,25,'세고비아 8번가'],[185,754,1775,44,'테크노파크역 방면 · 송도 가로수길']],
+ links:[],
+ stores:[['A','메리빌리아',275,430,550,478],['A','무신사 스탠다드',275,485,360,575],['A','CU',360,505,400,535],['A','자라',450,485,535,745],['A','H&M/H&M홈',205,795,375,935],['A','스타벅스',425,795,500,840],['A','올드페리도넛',445,865,505,885],['A','브리즘',445,888,505,910],['A','링크플라워',445,913,505,936],['A','더비앙',205,945,500,1000],
+  ['B','깨비옥(B동)',590,505,660,540],['B','파란만잔',575,540,670,575],['B','올드타운',670,510,700,575],['B','아미테라',700,510,730,575],['B','빙동댕',765,540,800,575],['B','그라츠커피랩',800,540,840,575],['B','올리브영 트리플스트리트점',570,615,620,680],['B','아이라야',620,615,680,640],['B','에이직피자',620,642,680,682],['B','무신사스토어',570,690,625,745],
+  ['B','브레댄코',765,610,800,648],['B','위베이프',800,610,840,648],['B','공차',765,650,800,686],['B','포토랩플러스',800,650,840,686],['B','빌라봉/컨버스',765,690,800,745],['B','투썸플레이스',800,690,840,745],['B','8세컨즈',565,805,625,895],['B','바인드',625,805,670,895],['B','ABC마트',670,805,740,895],['B','쉐이크쉑',770,805,833,895],
+  ['C','하남돼지집',880,530,925,580],['C','이가네 양꼬치',925,530,975,580],['C','깨비옥',1015,530,1075,580],['C','아오리의 행방불명',1140,530,1190,580],['C','화화쿵주마라탕',1190,530,1235,580],['C','부안순대국',880,615,930,655],['C','배부장찌개',930,615,980,655],['C','오봉집',980,615,1040,655],['C','마초스테이크',880,658,960,690],['C','다올앤펍',960,658,1040,690],
+  ['C','폴바셋',880,695,930,745],['C','역전할머니맥주',930,695,985,745],['C','단토리',985,695,1015,745],['C','무지개맥주',1015,695,1050,745],['C','무궁',1145,615,1185,650],['C','더티프라이',1185,615,1235,650],['C','88노가리',1145,652,1185,690],['C','써브웨이',1185,652,1235,690],['C','짱오락실',1150,698,1235,745],
+  ['C','명인갈비',875,805,910,875],['C','족발야시장',910,805,950,875],['C','죠죠',950,805,985,875],['C','우이락',1005,805,1040,875],['C','캡틴루이',1040,805,1075,875],['C','구주',1135,805,1175,875],['C','돈블랑',1175,805,1230,875],
+  ['D','제우스볼','P',[[1282,490],[1395,490],[1395,570],[1510,570],[1510,700],[1282,700]]],['D','커스텀커피',1405,530,1455,565],['D','테이블에이',1530,492,1730,560],['D','캘리클럽',1570,600,1730,700],['D','경주십원빵',1735,600,1770,648],['D','떼구루',1735,650,1770,680],['D','올리브영 송도글로벌점',1790,575,1870,625],['D','팔공티',1795,650,1870,690],
+  ['D','픽커스',1330,718,1385,750],['D','스트릿츄러스',1390,718,1445,750],['D','포토이즘컬러드',1450,718,1500,750],['D','포토이즘박스',1500,718,1545,750],['D','오늘 와인한잔',1545,718,1590,750],['D','더빈',1590,718,1630,750],['D','GS25',1630,718,1690,750],['D','디저트39',1690,718,1750,750],
+  ['D','커피빈',1290,805,1345,900],['D','시월십일',1430,805,1465,900],['D','일만수산',1465,805,1500,900],['D','단막',1505,805,1545,900],['D','상상첨',1550,805,1600,900],['D','문가네 정육식당',1610,805,1665,900],['D','손정보쌈',1675,805,1715,900],['D','솥고집',1715,805,1750,900],['D','버커스프롬오스틴',1755,805,1790,900]],
+ plaza:[[1875,490,85,412,'영스퀘어']],
+ fac:[['EV26-28',525,455],['EV3',410,500],['EV4',438,500],['WC',412,545],['ATM',442,545],['EV1',395,820],['EV2',395,870],['ES',392,915],['WC',420,915],['EV5',748,515],['EV6',748,550],['WC',800,515],['ES',730,625],['WC',640,700],['EV9',668,700],['EV7',755,830],['EV8',755,870],
+  ['WC',990,555],['EV10',1092,555],['EV11',1118,555],['ES',1095,640],['WC',995,840],['EV12',1092,840],['EV13',1117,840],['수유',1440,510],['EV14',1405,548],['WC',1745,512],['EV18',1800,505],['EV19',1828,505],['EV15',1755,548],['EV16',1783,548],['EV17',1811,548],['ES',1660,585],['ES',1500,682],
+  ['WC',1368,825],['EV20',1400,825],['EV21',1400,870],['EV23',1805,830],['EV24',1833,830],['EV25',1861,830]],
+ zones:[['송도주가',1100,730,52],['송도놀이터',1540,590,52]],
+ texts:[],
+ dl:{A:[335,1042],B:[690,948],C:[1050,958],D:[1645,958]}},
+{id:'g0',name:'지하 식당가층',sub:'나폴리 1번가 · A B2/B B3/C B2/D B1',fl:{A:'B2',B:'B3',C:'B2',D:'B1'},
+ blocks:[['A',[[125,490],[360,490],[360,600],[430,600],[430,1065],[115,1065]]],['B',R4(465,680,785,930)],['C',R4(820,680,1180,930)],['D',[[1215,685],[1820,685],[1820,935],[1715,935],[1715,960],[1405,960],[1405,925],[1215,925]]],['D',R4(1735,1005,1840,1050)]],
+ streets:[[115,798,1100,42,'나폴리 1번가']],
+ links:[[430,798,35,42],[785,798,35,42],[1180,798,35,42]],
+ stores:[['A','한샘리하우스',130,495,240,620],['A','위드N365',240,495,330,600],['A','장난감을 찾아서',360,620,430,730],['A','리틀킹',125,735,175,796],['A','디자인스킨',175,735,230,796],['A','퍼퓸갤러리',230,735,275,796],['A','로이드',275,735,325,796],['A','밀크팜',360,735,430,796],
+  ['A','모던하우스',117,842,225,1062],['A','스파오',225,842,290,1062],['A','메가커피',290,850,325,940],['A','에스티코',355,842,430,1060],
+  ['B','스시로',470,688,530,788],['B','더플레이스',530,688,590,788],['B','유가네닭갈비',590,688,635,788],['B','북촌손만두',635,688,680,788],['B','장혁민의 부대찌개',680,688,740,788],['B','차이797',740,688,783,788],
+  ['B','바네스타코',468,845,500,928],['B','코코로벤또',500,845,535,928],['B','예향정',535,845,575,928],['B','정씨함박',575,845,605,928],['B','미도인',605,845,645,928],['B','담솥',645,845,680,928],['B','반궁',680,845,740,928],['B','더진국',740,845,783,928],
+  ['C','엉클인더키친·베이글로그',822,688,905,788],['C','용호낙지',905,688,945,788],['C','#빈칸',945,688,1008,788],['C','뽁식당',1010,688,1045,775],['C','홍대돈부리',1045,688,1080,775],['C','치히로',1080,688,1110,775],['C','플래터7',1110,688,1145,775],['C','규카츠정',1145,688,1178,775],['C','리리',1045,778,1080,796],['C','브알라',1085,778,1120,796],
+  ['C','한끼맛있다',822,845,850,925],['C','미유',850,845,880,925],['C','바삭메밀뜰',880,845,910,925],['C','홍수계찜닭',910,845,940,925],['C','명동칼국수',940,845,970,925],['C','머노까머나',970,845,1005,925],['C','오름채',1008,845,1055,925],['C','정희',1055,845,1100,925],['C','샤오바오 우육면',1100,845,1135,925],['C','호랭이곳간',1135,845,1178,925],
+  ['D','맘스터치',1217,690,1290,760],['D','세사리빙',1290,690,1378,760],['D','캐리마켓',1422,690,1485,760],['D','엘리하이',1520,690,1565,760],['D','알로(안경)',1565,690,1605,760],['D','아버헤어 2호점',1605,690,1660,760],['D','데일리서울',1660,690,1715,760],['D','다이소',1715,700,1818,930],
+  ['D','오타고',1255,773,1330,792],['D','블루문앤코',1395,773,1460,792],['D','르니앤맥코이',1460,773,1525,792],['D','코코루체',1300,818,1350,837],['D','멜로디가든',1395,818,1460,837],['D','엔코코',1460,818,1525,837],['D','레코브',1568,803,1612,827],['D','컴포즈커피',1625,795,1712,837],
+  ['D','99왕돈까스',1217,855,1275,922],['D','니뽕내뽕',1275,855,1330,922],['D','상카츠',1330,855,1375,922],['D','샤브보트',1407,855,1445,956],['D','아뜰리에호수 공방',1445,855,1510,956],['D','키즈스케이프',1510,855,1560,956],['D','메가타운약국',1560,855,1650,956],['D','AK골프',1650,855,1712,932],['D','샤인클',1738,1008,1838,1048]],
+ fac:[['WC',342,535],['EV4',342,578],['EV3',342,618],['ES',265,690],['WC',305,1045],['P',335,1045],['EV1',368,1045],['EV5',640,645],['EV6',666,645],['WC',712,645],['EV7',642,965],['EV8',670,965],['P',706,988],
+  ['WC',905,655],['EV10',985,648],['EV11',1011,648],['ES',1093,815],['EV12',1012,948],['EV13',1040,948],['P',988,978],['EV14',1407,708],['ES',1365,815],['WC',1735,642],['EV15',1747,680],['EV16',1773,680],['EV17',1799,680],['P',1382,668],['P',1843,722],
+  ['EV20',1375,945],['EV21',1401,945],['WC',1725,948],['EV23',1755,948],['EV24',1781,948],['EV25',1807,948],['P',1832,912]],
+ zones:[],
+ texts:[['메이플파크',1198,775,15],['B2 세차장',1788,1072,16]],
+ dl:{A:[290,1105],B:[640,1032],C:[1000,1022],D:[1560,1022]}}
+];
+/* ---------- 입면도: 매장 층별안내 사진 좌표 ---------- [동, 층, 내용, x0,y0,x1,y1, 이동할 층(id|'P'주차|'S:이름')] */
+const ELEV=[
+ ['A','1~4F','메리빌리아 웨딩홀',340,665,452,905,'S:메리빌리아'],
+ ['A','4F','놉스',452,665,745,725,'up'],
+ ['A','3F','골든파크(옥상)',452,725,745,785,'up'],
+ ['A','2F','글로벌패션 / 빕스프리미어',452,785,645,845,'f2'],
+ ['A','2F','푸드 / 애슐리퀸즈',645,785,745,845,'f2'],
+ ['A','1F','글로벌패션 / 라이프스타일',452,845,645,905,'f1'],
+ ['A','1F','더비앙 송도',645,845,745,905,'f1'],
+ ['A','B1','주차장',340,905,745,965,'P'],
+ ['A','B2','패션 / 라이프스타일 / 카페 · 주차장',340,965,745,1030,'g0'],
+ ['A','B3','주차장',340,1030,745,1095,'P'],
+ ['B','4F','닥터킴성형외과',840,665,1135,725,'up'],
+ ['B','3F','골든파크(옥상) / 앙쥬레브',840,725,1135,785,'up'],
+ ['B','2F','프리미엄식당가',840,785,1135,845,'f2'],
+ ['B','1F','송도포차 / 내셔널패션 / 푸드&카페 / 코스메틱',840,845,1135,905,'f1'],
+ ['B','B1~B2','주차장',840,905,1135,965,'P'],
+ ['B','B3','전문식당가 · 주차장',840,965,1135,1030,'g0'],
+ ['C','3F','골든파크(옥상)',1230,725,1525,785,'up'],
+ ['C','2F','송도주가 / 안내데스크 / 노래방',1230,785,1525,845,'f2'],
+ ['C','1F','송도주가',1230,845,1525,905,'f1'],
+ ['C','B1','주차장',1230,905,1525,965,'P'],
+ ['C','B2','전문식당가 · 주차장',1230,965,1525,1030,'g0'],
+ ['C','B3','주차장',1230,1030,1525,1095,'P'],
+ ['D','6F','이동국축구교실',1620,605,1915,665,'up'],
+ ['D','5F','헌혈의집 송도센터',1620,665,1915,725,'up'],
+ ['D','3~4F','골든파크(옥상) / 메가박스(상영관)',1620,725,1915,785,'up'],
+ ['D','2F','메가박스(매표소) / 게임센터',1620,785,1915,845,'f2'],
+ ['D','1F','볼링장 / 스포츠놀이터 / 실내동물원 / 푸드&카페',1620,845,1915,965,'f1'],
+ ['D','B1','홈리빙 / 푸드&카페 / 패션 · 주차장',1620,965,1915,1030,'g0'],
+ ['D','B2','주차장',1620,1030,1915,1095,'P']];
+const ELINK=[[745,725,95,60],[745,785,95,60],[745,965,95,65],[1135,725,95,60],[1135,785,95,60],[1135,965,95,65],[1525,725,95,60],[1525,785,95,60],[1525,965,95,65]];
+
+/* ---------- 그리기 ---------- */
+const NS='http://www.w3.org/2000/svg', $=s=>document.querySelector(s);
+const el=(t,a,txt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(a['font-size']!=null)e.style.fontSize=a['font-size']+'px';if(txt!=null)e.textContent=txt;return e};
+const h=(t,a,...kids)=>{const e=document.createElement(t);for(const k in a||{}){if(k==='text')e.textContent=a[k];else if(k.startsWith('on'))e.addEventListener(k.slice(2),a[k]);else e.setAttribute(k,a[k])}kids.flat().forEach(c=>c!=null&&e.append(c));return e};
+let view='elev', cur=null, selName=null, selCell=null, curVB=null, FULL=null, anim=0, dragged=false, placed={};
+const box=$('#mapbox');
+const svg=el('svg',{class:'tmap',viewBox:'0 0 2000 1000',role:'img','aria-label':'트리플스트리트 입면도와 층별 배치도'});
+const g=el('g',{}); svg.append(g); box.append(svg);
+const where=h('div',{class:'where'}); box.append(where);
+const pts=p=>p.map(q=>q.join(',')).join(' ');
+
+function label(parent,name,x,y,w,hh,max=15){
+  const len=[...name].length; let lines=[name];
+  let fs=Math.min(max,(w-4)/(len*1.02),(hh-4)/1.2);
+  if(fs<max*.75&&len>3&&hh>w*.6){const parts=name.includes(' ')?name.split(' '):[name.slice(0,Math.ceil(len/2)),name.slice(Math.ceil(len/2))];
+    const half=Math.ceil(parts.length/2);lines=[parts.slice(0,half).join(' '),parts.slice(half).join(' ')].filter(Boolean);
+    if(lines.length===1)lines=[name.slice(0,Math.ceil(len/2)),name.slice(Math.ceil(len/2))];
+    fs=Math.min(max,(w-4)/(Math.max(...lines.map(s=>[...s].length))*1.02),(hh-4)/(lines.length*1.2));}
+  fs=Math.max(fs,3);
+  const t=el('text',{x:x+w/2,y:y+hh/2-(lines.length-1)*fs*0.6,class:'lbl','font-size':fs.toFixed(1)});
+  lines.forEach((s,i)=>t.append(el('tspan',{x:x+w/2,dy:i?fs*1.2:0},s)));
+  parent.append(t);
+}
+function bboxOf(p){const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]}
+let selEV=null;
+function evNums(k){const m=k.match(/^EV(\d+)(?:-(\d+))?$/);if(!m)return [];const a=+m[1],b=m[2]?+m[2]:a;const r=[];for(let i=a;i<=b;i++)r.push(i);return r}
+function placeOf(L,x,y){let best=null,bd=1e9;L.blocks.forEach(bl=>{const b=bboxOf(bl[1]);const dx=Math.max(b[0]-x,0,x-b[2]),dy=Math.max(b[1]-y,0,y-b[3]),dd=dx*dx+dy*dy;if(dd<bd){bd=dd;best=bl}});return {d:best[0],f:best[2]||L.fl[best[0]]}}
+function findEV(n){const out=[];LEVELS.forEach(L=>L.fac.forEach((f,i)=>{if(evNums(f[0]).includes(n)){const pl=placeOf(L,f[1],f[2]);out.push({L,i,k:f[0],x:f[1],y:f[2],d:pl.d,f:pl.f})}}));return out}
+function openEV(n,idx){const hits=findEV(n),h0=hits[idx];selName=null;selCell=null;selEV={n,lid:h0.L.id,i:h0.i};
+  openLevel(h0.L.id,null,true);animateTo(fit(h0.x-160,h0.y-90,320,180,1));renderInfo();renderList()}
+function drawLevel(L){
+  g.replaceChildren(); placed={};
+  const all=L.blocks.flatMap(b=>b[1]), bb=bboxOf(all);
+  g.append(el('rect',{x:bb[0]-60,y:bb[1]-60,width:bb[2]-bb[0]+120,height:bb[3]-bb[1]+150,class:'bg'}));
+  L.blocks.forEach(([d,p])=>g.append(el('polygon',{points:pts(p),class:'blk'})));
+  L.streets.forEach(([x,y,w,hh])=>g.append(el('rect',{x,y,width:w,height:hh,class:'st'})));
+  (L.voids||[]).forEach(p=>g.append(el('polygon',{points:pts(p),class:'st'})));
+  (L.plaza||[]).forEach(([x,y,w,hh,n])=>{g.append(el('rect',{x,y,width:w,height:hh,class:'plaza'}));g.append(el('text',{x:x+w/2,y:y+hh/2,class:'stn','font-size':16},n))});
+  (L.deco||[]).forEach(([d,p])=>g.append(el('polygon',{points:pts(p),class:'deco d'+d})));
+  (L.links||[]).forEach(([x,y,w,hh])=>{g.append(el('rect',{x,y,width:w,height:hh,class:'link'}));});
+  L.streets.forEach(([x,y,w,hh,n])=>{if(n)g.append(el('text',{x:x+w/2,y:y+hh/2,class:'stn','font-size':Math.min(16,hh*.55)},'≪ '+n+' ≫'))});
+  (L.desk||[]).forEach(([d,n,x0,y0,x1,y1])=>{g.append(el('rect',{x:x0,y:y0,width:x1-x0,height:y1-y0,class:'desk'}));label(g,n,x0,y0,x1-x0,y1-y0,12)});
+  L.stores.forEach(s=>{
+    if(s[1]==='#빈칸'){const [, ,x0,y0,x1,y1]=s;const r=el('rect',{x:x0,y:y0,width:x1-x0,height:y1-y0,class:'vac'});r.append(el('title',{},'빈 매장 (포플러스쌀국수 폐점)'));g.append(r);return}
+    const [d,name]=s, rec=S[name], cls='u d'+d+(rec?'':' old');
+    let shape,bx;
+    if(s[2]==='P'){shape=el('polygon',{points:pts(s[3]),class:cls,'data-n':name});const b=bboxOf(s[3]);bx=name==='심비디움 바르미'?[915,700,1040,840]:name==='VR CUBE'?[1310,815,1540,845]:name==='제우스볼'?[1282,575,1510,700]:b;}
+    else if(s[2]==='C'){const [, , ,cx,cy,r]=s;shape=el('circle',{cx,cy,r,class:cls,'data-n':name});bx=[cx-r*.8,cy+r*.05,cx+r*.8,cy+r*.75];}
+    else{const [, ,x0,y0,x1,y1]=s;shape=el('rect',{x:x0,y:y0,width:x1-x0,height:y1-y0,class:cls,'data-n':name});bx=[x0,y0,x1,y1];}
+    shape.append(el('title',{},name+(rec?'':' (현장 안내도 표기, 공식 목록에 없음)')));
+    g.append(shape);(placed[name]=placed[name]||[]).push(shape);
+    label(g,name,bx[0],bx[1],bx[2]-bx[0],bx[3]-bx[1]);
+  });
+  (L.links||[]).forEach(([x,y,w,hh])=>label(g,'연결통로',x,y,w,hh,11));
+  L.zones.forEach(([n,cx,cy,r])=>{g.append(el('circle',{cx,cy,r,class:'zone'}));label(g,n,cx-r*.8,cy-r*.45,r*1.6,r*.9,18)});
+  L.fac.forEach(([k,x,y])=>{const bw=Math.max(18,k.length*4.7+6),bh=13;g.append(el('rect',{x:x-bw/2,y:y-bh/2,width:bw,height:bh,rx:3,class:k==='P'?'fac p':'fac'}));g.append(el('text',{x,y,class:'fact','font-size':k.length>3?7.5:9},k))});
+  L.texts.forEach(([t,x,y,fs])=>g.append(el('text',{x,y,class:'stn','font-size':fs},t)));
+  if(selEV&&selEV.lid===L.id){const f=L.fac[selEV.i];g.append(el('circle',{cx:f[1],cy:f[2],r:22,class:'evsel'}))}
+  for(const d in L.dl){const [x,y]=L.dl[d];g.append(el('rect',{x:x-62,y:y-17,width:30,height:30,rx:4,fill:DCOL[d],stroke:'#000','stroke-width':1,'vector-effect':'non-scaling-stroke'}));
+    g.append(el('text',{x:x-47,y,class:'dh','text-anchor':'middle','font-size':22},d));g.append(el('text',{x:x-26,y,class:'dh',style:'text-anchor:start','font-size':24},'동 '+L.fl[d]));}
+  if(selName)mark(selName,false);
+}
+function drawElev(){
+  g.replaceChildren(); placed={};
+  g.append(el('rect',{x:300,y:560,width:1660,height:620,class:'bg'}));
+  ELINK.forEach(([x,y,w,hh])=>{g.append(el('rect',{x,y,width:w,height:hh,class:'elink'}));label(g,'연결통로',x,y,w,hh,15)});
+  ELEV.forEach((c,i)=>{
+    const [d,f,t,x0,y0,x1,y1,go]=c, park=go==='P';
+    const r=el('rect',{x:x0,y:y0,width:x1-x0,height:y1-y0,class:'cell d'+d+(park?' park':'')+(selCell===i?' sel':''),'data-e':i});
+    r.append(el('title',{},d+'동 '+f+' '+t));g.append(r);
+    const tall=y1-y0>100&&x1-x0<130;
+    if(tall){label(g,f,x0,y0+70,x1-x0,40,22);label(g,'메리빌리아',x0,y0+112,x1-x0,22,15);label(g,'웨딩홀',x0,y0+134,x1-x0,22,15)}
+    else{g.append(el('text',{x:x0+12,y:(y0+y1)/2,class:'flr'},f));
+      const parts=t.split(' · ');label(g,parts[0],x0+(f.length>3?78:58),y0+(parts[1]?6:4),x1-x0-(f.length>3?88:68),(y1-y0)*(parts[1]?.5:.92)-4,17);
+      if(parts[1])label(g,'P '+parts[1],x0+(f.length>3?78:58),y0+(y1-y0)*.5,x1-x0-(f.length>3?88:68),(y1-y0)*.45,15);}
+  });
+  [['A',540],['B',985],['C',1375],['D',1770]].forEach(([d,x])=>{g.append(el('text',{x,y:1140,class:'dh','text-anchor':'middle','font-size':40,fill:DCOL[d],stroke:'#000','stroke-width':.6,'paint-order':'stroke'},d+'동'))});
+  g.append(el('text',{x:330,y:600,class:'stn',style:'text-anchor:start','font-size':19},'지하 식당가층(A B2 · B B3 · C B2 · D B1)은 A동부터 D동까지 이어져 있어요.'));
+  g.append(el('text',{x:330,y:630,class:'stn',style:'text-anchor:start','font-size':19},'지하 주차장은 동끼리 연결되어 있지 않아요.'));
+}
+function inLevel(s,lid){
+  const f=s.f;
+  if(lid==='g0')return (s.d==='A'&&f==='B2')||(s.d==='B'&&/B2|B3/.test(f))||(s.d==='C'&&/B2/.test(f))||(s.d==='D'&&/B1|B2/.test(f));
+  if(lid==='f1')return f==='1F'||f.startsWith('1~');
+  if(lid==='f2')return f.startsWith('2F')||f==='1~2F'||f==='2~4F';
+  if(lid==='up')return /^[3-6]F$/.test(f)||f==='2~4F';
+  return false;
+}
+/* ---------- 확대·축소 (여행 지도 앱의 지도 탭 방식: viewBox 이동) ---------- */
+function applyVB(v){svg.setAttribute('viewBox',v.map(n=>Math.round(n*10)/10).join(' '))}
+function animateTo(to,instant){
+  cancelAnimationFrame(anim);
+  if(instant||!curVB||matchMedia('(prefers-reduced-motion:reduce)').matches){curVB=to;applyVB(to);return}
+  const from=curVB.slice(),t0=performance.now();
+  (function step(now){const k=Math.min(1,(now-t0)/320),e=1-Math.pow(1-k,3);curVB=from.map((f,i)=>f+(to[i]-f)*e);applyVB(curVB);if(k<1)anim=requestAnimationFrame(step)})(t0);
+}
+const ratio=()=>(svg.clientWidth/svg.clientHeight)||2;
+function fit(x,y,w,hh,pad=1.15){const R=ratio(),W=Math.max(w*pad,hh*pad*R),H=W/R;return [x+w/2-W/2,y+hh/2-H/2,W,H]}
+function zoomAt(f,fx,fy){
+  const v=curVB.slice(),W=Math.min(FULL[2]*1.4,Math.max(FULL[2]/12,v[2]/f));if(W===v[2])return;
+  const H=W/ratio(),ux=v[0]+fx*v[2],uy=v[1]+fy*v[3];cancelAnimationFrame(anim);curVB=[ux-fx*W,uy-fy*H,W,H];applyVB(curVB);
+}
+const ctl=h('div',{class:'zoomctl'},
+  h('button',{type:'button','aria-label':'확대',text:'＋',onclick:()=>zoomAt(1.6,.5,.5)}),
+  h('button',{type:'button','aria-label':'축소',text:'－',onclick:()=>zoomAt(1/1.6,.5,.5)}),
+  h('button',{type:'button','aria-label':'처음 크기로',text:'↺',onclick:()=>animateTo(FULL)}));
+const pan=(fx,fy)=>{const v=curVB.slice();animateTo([v[0]+fx*v[2],v[1]+fy*v[3],v[2],v[3]])};
+const pad=h('div',{class:'panpad'},
+  h('button',{type:'button','aria-label':'위로 이동',text:'▲',class:'pu',onclick:()=>pan(0,-.3)}),
+  h('button',{type:'button','aria-label':'왼쪽으로 이동',text:'◀',class:'pl',onclick:()=>pan(-.3,0)}),
+  h('button',{type:'button','aria-label':'오른쪽으로 이동',text:'▶',class:'pr',onclick:()=>pan(.3,0)}),
+  h('button',{type:'button','aria-label':'아래로 이동',text:'▼',class:'pd',onclick:()=>pan(0,.3)}));
+box.append(pad);
+box.tabIndex=0;box.addEventListener('keydown',e=>{const m={ArrowLeft:[-.2,0],ArrowRight:[.2,0],ArrowUp:[0,-.2],ArrowDown:[0,.2]}[e.key];if(m){e.preventDefault();pan(...m)}});
+box.append(ctl);
+box.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*(e.deltaMode===1?0.05:0.0016)),(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)},{passive:false});
+const ptrs=new Map(); let drag=null,pinch=null;
+svg.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,e);if(ptrs.size===1)drag={x:e.clientX,y:e.clientY,vb:curVB.slice(),moved:false};
+  else if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)};drag=null}});
+window.addEventListener('pointermove',e=>{
+  if(!ptrs.has(e.pointerId))return; ptrs.set(e.pointerId,e);
+  if(pinch&&ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),r=svg.getBoundingClientRect();
+    zoomAt(d/pinch.d,((a.clientX+b.clientX)/2-r.left)/r.width,((a.clientY+b.clientY)/2-r.top)/r.height);pinch.d=d;dragged=true;return}
+  if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.abs(dx)+Math.abs(dy)<6)return;
+  drag.moved=true;try{svg.setPointerCapture(e.pointerId)}catch(_){}svg.classList.add('grabbing');cancelAnimationFrame(anim);const k=drag.vb[2]/svg.getBoundingClientRect().width;curVB=[drag.vb[0]-dx*k,drag.vb[1]-dy*k,drag.vb[2],drag.vb[3]];applyVB(curVB)});
+const up=e=>{ptrs.delete(e.pointerId);svg.classList.remove('grabbing');if(drag&&drag.moved){dragged=true;setTimeout(()=>dragged=false,0)}if(ptrs.size<2)pinch=null;if(!ptrs.size)drag=null};
+window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+svg.addEventListener('click',e=>{
+  if(dragged)return; const t=e.target;
+  if(t.dataset&&t.dataset.e!=null){const i=+t.dataset.e,c=ELEV[i],go=c[7];
+    if(go==='P'){openPark(i);return}
+    if(go.startsWith('S:')){select(go.slice(2));return}
+    openLevel(go,c[0]);return}
+  if(t.dataset&&t.dataset.n){select(t.dataset.n,false)}
+});
+/* ---------- 화면 상태 ---------- */
+function openSection(){view='section';cur=null;drawElev();FULL=fit(300,560,1660,620,1.02);animateTo(FULL,!curVB);renderLevels();renderList();
+  where.textContent='입면도 · 매장 층별안내';$('#hint').textContent='층 칸을 누르면 그 층 배치도가 열려요. 회색 연결통로는 3층, 2층, 지하 식당가층에서 동과 동을 이어요. 마우스 휠·두 손가락으로 확대·축소하고, 지도를 끌거나 오른쪽 아래 화살표(키보드 방향키도 돼요)로 옮길 수 있어요.'}
+function openPark(i){
+  view='park';cur=null;selCell=i;selName=null;const c=ELEV[i];
+  g.replaceChildren();placed={};
+  g.append(el('rect',{x:0,y:0,width:1600,height:800,fill:'#FFFDFF',stroke:'#999','stroke-width':2,'stroke-dasharray':'10 8','vector-effect':'non-scaling-stroke'}));
+  g.append(el('text',{x:800,y:360,class:'dh','text-anchor':'middle','font-size':54,style:'text-anchor:middle'},c[0]+'동 '+c[1]+' 주차장'));
+  g.append(el('text',{x:800,y:440,class:'stn','font-size':26},'주차장 지도는 준비 중이에요'));
+  FULL=fit(0,0,1600,800,1.04);animateTo(FULL,true);renderLevels();renderInfo();renderList();
+  where.textContent=c[0]+'동 '+c[1]+' 주차장';$('#hint').textContent='주차장 지도는 나중에 채울 자리예요. 위의 입면도 버튼을 누르면 돌아가요.';
+}
+function levelBox(L,d){const p=L.blocks.filter(b=>!d||b[0]===d).flatMap(b=>b[1]);const b=bboxOf(p);return [b[0],b[1],b[2]-b[0],b[3]-b[1]+(d?0:70)]}
+function openLevel(lid,d,instant){
+  view='level';cur=LEVELS.find(l=>l.id===lid);if(!d&&svg.clientWidth<600)d=selName&&S[selName]?S[selName].d:'A';drawLevel(cur);FULL=fit(...levelBox(cur),1.04);
+  const to=d?fit(...levelBox(cur,d),1.12):FULL; animateTo(to,instant);
+  renderLevels();renderList();where.textContent=cur.name+' · '+cur.sub;
+  $('#hint').textContent='매장을 누르면 테두리가 굵어지고 매장 정보 칸에 정보가 나와요. 점선 칸은 현장 안내도에는 있지만 공식 목록에 없는 이름이에요. 끌거나 화살표 버튼으로 좌우로 옮길 수 있어요. ↺를 누르면 이 층 전체가 보여요.';
+}
+function renderLevels(){
+  const wrap=$('#levels');wrap.replaceChildren(
+    h('button',{type:'button',class:'lv','aria-pressed':String(view==='section'),onclick:openSection,text:'입면도'}),
+    ...LEVELS.map(L=>h('button',{type:'button',class:'lv','aria-pressed':String(cur===L),onclick:()=>openLevel(L.id)},L.name,h('small',{text:L.sub}))));
+}
+function levelOf(s){const ids=LEVELS.filter(L=>inLevel(s,L.id)).map(L=>L.id);return ids}
+function mark(name,zoom){
+  svg.querySelectorAll('.u.sel').forEach(r=>r.classList.remove('sel'));
+  const rs=placed[name]||[]; rs.forEach(r=>r.classList.add('sel'));
+  if(zoom&&rs.length){const b=rs[0].getBBox();animateTo(fit(b.x-60,b.y-50,b.width+120,b.height+100,1))}
+}
+function select(name,zoom=true){
+  selName=name; const s=S[name];
+  selCell=null;selEV=null;
+  if(s&&view==='level'&&!levelOf(s).includes(cur.id)){openLevel(levelOf(s)[0],null,true)}
+  else if(s&&view==='section'){openLevel(levelOf(s)[0],null,true)}
+  mark(name,zoom); renderInfo(); renderList();
+}
+function renderInfo(){
+  const box=$('#info'), s=S[selName];
+  if(!selName&&selCell!=null&&view==='park'){const c=ELEV[selCell];box.replaceChildren(h('h3',{text:c[0]+'동 '+c[1]+' 주차장'}),h('p',{class:'empty',text:'동마다 주차장이 따로 있고, 동끼리는 연결되어 있지 않아요(현장 안내도). 주차는 1일 5시간 무료, 메가박스 이용 시 1시간 추가예요.'}));return}
+  if(!selName&&selEV&&view==='level'){const hits=findEV(selEV.n),cur0=hits.find(x=>x.L.id===selEV.lid&&x.i===selEV.i)||hits[0];
+    const lv=[...new Set(hits.map(x=>x.L.name+'('+x.d+'동 '+x.f+')'))].join(', ');
+    box.replaceChildren(h('h3',{text:selEV.n+'호기 엘리베이터'}),h('dl',{},h('dt',{text:'위치'}),h('dd',{text:cur0.d+'동 '+cur0.f+' · 안내도 표기 '+cur0.k}),h('dt',{text:'보이는 층'}),h('dd',{text:lv})),
+      h('div',{class:'warn',text:'엘리베이터마다 운행층이 달라요. 위 층 목록은 안내도에 그려진 층이에요(현장 안내도).'}));return}
+  if(!selName){box.replaceChildren(h('p',{class:'empty',text:'아직 고른 매장이 없어요. 지도에서 매장을 누르거나, 아래에서 이름을 찾아 보세요.'}));return}
+  if(!s){box.replaceChildren(h('h3',{text:selName}),
+    h('p',{class:'empty',text:/골든파크/.test(selName)?'건물 3~4층 옥상을 잇는 정원이에요. 엘리베이터(A동 4호기, B동 9호기, C동 11호기 쪽)로 올라갈 수 있어요.':'현장 안내도에는 있지만 공식 매장 목록에는 없는 이름이에요. 문을 닫았거나 다른 매장으로 바뀌었을 수 있어요(확인 필요).'}));return}
+  const cat={F:'패션',E:'먹거리',L:'생활·놀이·서비스'}[s.c], onMap=!!placed[selName]||Object.keys(placed).length===0;
+  box.replaceChildren(...[h('h3',{text:s.n}),
+    h('dl',{},h('dt',{text:'위치'}),h('dd',{text:s.d+'동 '+s.f}),h('dt',{text:'영업시간'}),h('dd',{text:s.h}),h('dt',{text:'분류'}),h('dd',{text:cat})),
+    s.memo?h('div',{class:'warn',text:s.memo}):null,
+    (!s.memo&&view==='level'&&!placed[selName])?h('div',{class:'warn',text:'이 층 안내도에는 자리가 그려져 있지 않아요. 새로 들어왔거나 안내도가 예전 것일 수 있어요(확인 필요).'}):null].filter(Boolean));
+}
+function renderList(){
+  const q=$('#q').value.trim(), out=$('#list'); out.replaceChildren();
+  const em=q.replace(/\s+/g,'').match(/^ev(\d*)$/i);
+  if(em){
+    const nums=em[1]?[+em[1]]:[...new Set(LEVELS.flatMap(L=>L.fac.flatMap(f=>evNums(f[0]))))].sort((a,b)=>a-b);
+    const hitsAll=nums.map(n=>[n,findEV(n)]).filter(x=>x[1].length);
+    if(!hitsAll.length){out.append(h('p',{class:'empty',text:q+'와 맞는 엘리베이터가 없어요. 안내도에 있는 번호는 1~29호기예요.'}));return}
+    hitsAll.forEach(([n,hits])=>out.append(h('div',{class:'grp'},h('h4',{},h('span',{class:'d',style:'background:#000;color:#fff',text:'EV'}),n+'호기 · '+hits.length+'개 층'),
+      h('div',{class:'chips'},hits.map((x,j)=>h('button',{type:'button',class:'chip d'+x.d,'aria-pressed':String(!!selEV&&selEV.n===n&&selEV.lid===x.L.id&&selEV.i===x.i),onclick:()=>openEV(n,j),text:x.d+'동 '+x.f+' · '+x.L.name}))))));
+    return;
+  }
+  let items=Object.values(S);
+  if(q)items=items.filter(s=>s.n.toLowerCase().includes(q.toLowerCase()));
+  else if(view==='level')items=items.filter(s=>inLevel(s,cur.id));
+  else items=[];
+  if(!q&&view==='park'){out.append(h('p',{class:'empty',text:'주차장에는 매장이 없어요. 이름으로 매장을 찾을 수 있어요.'}));return}
+  if(!q&&view==='section'){out.append(h('p',{class:'empty',text:'입면도에서 층을 고르면 그 층 매장 목록이 여기에 나와요. 전체 '+Object.keys(S).length+'곳 중에서 이름으로 찾을 수도 있어요.'}));return}
+  if(!items.length){out.append(h('p',{class:'empty',text:'"'+q+'"와 맞는 매장이 없어요.'}));return}
+  for(const d of 'ABCD'){
+    const its=items.filter(s=>s.d===d).sort((a,b)=>a.n.localeCompare(b.n,'ko'));if(!its.length)continue;
+    out.append(h('div',{class:'grp'},h('h4',{},h('span',{class:'d',style:'background:'+DCOL[d],text:d}),d+'동 · '+its.length+'곳'),
+      h('div',{class:'chips'},its.map(s=>h('button',{type:'button',class:'chip d'+s.d+(view==='level'&&!q&&!placed[s.n]?' nomap':''),'aria-pressed':String(selName===s.n),onclick:()=>select(s.n),text:s.n})))));
+  }
+  if(view==='level'&&!q&&items.some(s=>!placed[s.n]))out.append(h('p',{class:'note',text:'점선 테두리 이름은 이 층 안내도에 자리가 없는 매장이에요.'}));
+}
+$('#q').addEventListener('input',renderList);
+openSection(); renderInfo();
+}
+</script>
+<script>if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});</script>
+</body>
+</html>
